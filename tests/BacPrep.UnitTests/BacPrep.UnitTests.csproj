@@ -18,6 +18,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Modules\BacPrep.Modules.Content\BacPrep.Modules.Content.csproj" />
     <ProjectReference Include="..\..\src\Modules\BacPrep.Modules.Practice\BacPrep.Modules.Practice.csproj" />
+    <ProjectReference Include="..\..\src\Modules\BacPrep.Modules.Students\BacPrep.Modules.Students.csproj" />
+    <ProjectReference Include="..\..\src\Modules\BacPrep.Modules.Notifications\BacPrep.Modules.Notifications.csproj" />
   </ItemGroup>
 
 </Project>

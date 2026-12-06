@@ -1,0 +1,127 @@
+name: Deploy
+
+# Manual for now: run it from the Actions tab once the one-time setup in
+# docs/deploy.md is done. After the first green run, add a trigger on
+# pushes to main so every merge ships.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # lets the job ask GitHub for an OIDC token to sign in to Azure
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false # never stop a deployment halfway
+
+env:
+  RESOURCE_GROUP: rg-bacprep
+  IMAGE_NAME: bacprep-api
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  deploy:
+    name: Build, migrate and deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      # Workload identity federation: no Azure secret is stored in GitHub.
+      # The three values are IDs, not secrets (repository variables).
+      - name: Sign in to Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Read resource names
+        id: names
+        run: |
+          registry=$(az acr list --resource-group "$RESOURCE_GROUP" --query "[0].name" --output tsv)
+          sqlServer=$(az sql server list --resource-group "$RESOURCE_GROUP" --query "[0].name" --output tsv)
+          echo "registry=$registry" >> "$GITHUB_OUTPUT"
+          echo "sqlServer=$sqlServer" >> "$GITHUB_OUTPUT"
+          echo "image=$registry.azurecr.io/$IMAGE_NAME:${{ github.sha }}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push the image
+        run: |
+          az acr login --name "${{ steps.names.outputs.registry }}"
+          docker build --tag "${{ steps.names.outputs.image }}" .
+          docker push "${{ steps.names.outputs.image }}"
+
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      # The bundle is a self-contained executable that applies the Content migrations.
+      # Building it starts the app's host, which needs a connection string to exist:
+      # a dummy value is enough, nothing connects at this step.
+      - name: Build the migrations bundle
+        env:
+          ConnectionStrings__BacPrep: Server=unused;Database=unused
+        run: |
+          dotnet tool restore
+          dotnet ef migrations bundle \
+            --project src/Modules/BacPrep.Modules.Content \
+            --startup-project src/BacPrep.Api \
+            --context ContentDbContext \
+            --configuration Release \
+            --output efbundle \
+            --force
+
+      # GitHub's runner IP changes on every run: open the SQL firewall for it, and always close it again.
+      - name: Open the SQL firewall for this runner
+        run: |
+          ip=$(curl --silent --fail https://api.ipify.org)
+          az sql server firewall-rule create \
+            --resource-group "$RESOURCE_GROUP" \
+            --server "${{ steps.names.outputs.sqlServer }}" \
+            --name github-runner \
+            --start-ip-address "$ip" --end-ip-address "$ip" \
+            --output none
+
+      # Signs in to SQL as the pipeline's identity (from the az login above): no password.
+      - name: Apply migrations
+        run: |
+          ./efbundle --connection "Server=tcp:${{ steps.names.outputs.sqlServer }}.database.windows.net,1433;Database=bacprep;Authentication=Active Directory Default;Encrypt=True;Connect Timeout=120"
+
+      - name: Close the SQL firewall
+        if: always() && steps.names.outputs.sqlServer != ''
+        run: |
+          az sql server firewall-rule delete \
+            --resource-group "$RESOURCE_GROUP" \
+            --server "${{ steps.names.outputs.sqlServer }}" \
+            --name github-runner \
+            --output none || true
+
+      - name: Deploy infrastructure and the new image
+        id: deploy
+        env:
+          BACPREP_SQL_ADMIN_LOGIN: ${{ vars.BACPREP_SQL_ADMIN_LOGIN }}
+          BACPREP_SQL_ADMIN_OBJECT_ID: ${{ vars.BACPREP_SQL_ADMIN_OBJECT_ID }}
+          BACPREP_IMAGE_TAG: ${{ github.sha }}
+        run: |
+          url=$(az deployment group create \
+            --resource-group "$RESOURCE_GROUP" \
+            --name "deploy-${{ github.run_number }}" \
+            --template-file infra/main.bicep \
+            --parameters infra/main.bicepparam \
+            --query properties.outputs.apiUrl.value --output tsv)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      # Scale-to-zero and a paused free database can take a few minutes to wake up.
+      - name: Smoke test /health
+        run: |
+          for attempt in $(seq 1 20); do
+            status=$(curl --silent --max-time 30 "${{ steps.deploy.outputs.url }}/health" || true)
+            echo "Attempt $attempt: ${status:-no answer}"
+            if [ "$status" = "Healthy" ]; then exit 0; fi
+            sleep 15
+          done
+          echo "The API did not report Healthy in time." >&2
+          exit 1

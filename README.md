@@ -1,4 +1,7 @@
 # Bac Prep
+
+[![CI](https://github.com/fandreic/bac-prep/actions/workflows/ci.yml/badge.svg)](https://github.com/fandreic/bac-prep/actions/workflows/ci.yml)
+
 A web app that helps Romanian 12th-grade students prepare for the Bacalaureat
 (Math, Romanian language, Informatics).
 
@@ -81,3 +84,5 @@ API reference: http://localhost:5141/scalar · Health: http://localhost:5141/hea
 ```
 dotnet test
 ```
+The integration tests start SQL Server in Docker with Testcontainers, so Docker Desktop must be running.
+The same tests run in GitHub Actions on every pull request (see `.github/workflows/ci.yml`).

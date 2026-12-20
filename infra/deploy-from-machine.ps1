@@ -20,8 +20,11 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$ResourceGroup = 'rg-bacprep',
-    [string]$Location = 'polandcentral'
+    # Poland Central refused new Azure SQL servers (Dec 2026), so the app lives in Sweden Central.
+    # If a region refuses a service, pick another EU region and a new group name, e.g.
+    #   .\infra\deploy-from-machine.ps1 -ResourceGroup rg-bacprep-de -Location germanywestcentral
+    [string]$ResourceGroup = 'rg-bacprep-se',
+    [string]$Location = 'swedencentral'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -52,6 +55,12 @@ Write-Host "SQL administrator: $env:BACPREP_SQL_ADMIN_LOGIN"
 if ((Invoke-Native { az group exists --name $ResourceGroup }) -eq 'false') {
     Invoke-Native { az group create --name $ResourceGroup --location $Location --output none }
 }
+# All resources take the group's region (main.bicep: location = resourceGroup().location)
+$groupLocation = (Invoke-Native { az group show --name $ResourceGroup --query location --output tsv }).Trim()
+if ($groupLocation -ne $Location) {
+    throw "Resource group '$ResourceGroup' is in '$groupLocation', not '$Location'. Use another -ResourceGroup name."
+}
+Write-Host "Resource group: $ResourceGroup ($groupLocation)"
 
 # ---------------------------------------------------------------------------
 Write-Step '1/6 Shared resources (takes 3-6 minutes the first time)'

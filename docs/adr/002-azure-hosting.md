@@ -10,7 +10,7 @@ and be rebuilt from the repo in one command. Traffic is near zero most of the ye
 New subscriptions in West Europe are refused for some services, so the region is Poland Central.
 
 ## Decision
-All resources live in one resource group (`rg-bacprep`, polandcentral) and are described in
+All resources live in one resource group (`rg-bacprep-se`, swedencentral; Poland Central refused new Azure SQL servers in Dec 2026) and are described in
 `infra/main.bicep`:
 
 | Need | Resource | Settings that matter |

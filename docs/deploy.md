@@ -33,8 +33,8 @@ $env:BACPREP_SQL_ADMIN_LOGIN = az ad signed-in-user show --query userPrincipalNa
 $env:BACPREP_SQL_ADMIN_OBJECT_ID = az ad signed-in-user show --query id --output tsv
 $env:BACPREP_IMAGE_TAG = ''
 
-az deployment group what-if --resource-group rg-bacprep --template-file infra/main.bicep --parameters infra/main.bicepparam
-az deployment group create  --resource-group rg-bacprep --template-file infra/main.bicep --parameters infra/main.bicepparam
+az deployment group what-if --resource-group rg-bacprep-se --template-file infra/main.bicep --parameters infra/main.bicepparam
+az deployment group create  --resource-group rg-bacprep-se --template-file infra/main.bicep --parameters infra/main.bicepparam
 ```
 
 This creates the identity, logs, SQL server and database, Key Vault and the Container Apps
@@ -45,7 +45,7 @@ environment. The Container App itself comes with the first image.
 ```powershell
 $appId = az ad app create --display-name github-bacprep --query appId --output tsv
 az ad sp create --id $appId
-$rgId = az group show --name rg-bacprep --query id --output tsv
+$rgId = az group show --name rg-bacprep-se --query id --output tsv
 
 # Deploy resources in the group, and create the role assignments that main.bicep declares
 az role assignment create --assignee $appId --role Contributor --scope $rgId
@@ -86,7 +86,7 @@ ALTER ROLE db_owner ADD MEMBER [github-bacprep];
 ```
 
 SSMS needs your IP in the SQL firewall first:
-`az sql server firewall-rule create --resource-group rg-bacprep --server <sql server name> --name my-ip --start-ip-address <your ip> --end-ip-address <your ip>`.
+`az sql server firewall-rule create --resource-group rg-bacprep-se --server <sql server name> --name my-ip --start-ip-address <your ip> --end-ip-address <your ip>`.
 Delete the rule when you are done.
 
 ## 4. Repository variables in GitHub

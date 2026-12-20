@@ -1,6 +1,6 @@
 // Bac Prep: all Azure resources for one environment, in one resource group.
-// Deploy:  az deployment group what-if --resource-group rg-bacprep --template-file infra/main.bicep --parameters infra/main.bicepparam
-//          az deployment group create  --resource-group rg-bacprep --template-file infra/main.bicep --parameters infra/main.bicepparam
+// Deploy:  az deployment group what-if --resource-group rg-bacprep-se --template-file infra/main.bicep --parameters infra/main.bicepparam
+//          az deployment group create  --resource-group rg-bacprep-se --template-file infra/main.bicep --parameters infra/main.bicepparam
 // Design and trade-offs: docs/adr/002-azure-hosting.md
 
 targetScope = 'resourceGroup'

@@ -5,8 +5,26 @@ registry, applies the database migrations and deploys `infra/main.bicep` with th
 It signs in to Azure with **workload identity federation**: GitHub proves who it is with a
 short-lived token, and no Azure password or secret is stored in GitHub.
 
-Run the one-time setup below once per environment, in PowerShell, signed in with `az login`.
-Values in `<angle brackets>` are placeholders.
+## Quick path: deploy from your machine (current)
+
+One script does the whole first deployment, and every later one, without GitHub Actions:
+
+```powershell
+cd C:\dev\bac-prep
+az login
+.\infra\deploy-from-machine.ps1
+```
+
+It deploys `infra/main.bicep`, pushes the image tagged with the git commit, applies the
+migrations, asks you to run one SQL script in SSMS (the database user for the API identity),
+then creates the Container App and waits for `/health`. Run it again to ship a new commit.
+
+## Later: deploy from GitHub Actions
+
+The steps below set up the `Deploy` workflow, so a merge to `main` ships by itself.
+Run them once per environment, in PowerShell, signed in with `az login`.
+Values in `<angle brackets>` are placeholders. If the quick path has already run,
+step 1 and the `id-bacprep-api` user in step 3 are done.
 
 ## 1. First deployment from your machine (shared resources, no app yet)
 

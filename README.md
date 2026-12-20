@@ -5,7 +5,8 @@
 A web app that helps Romanian 12th-grade students prepare for the Bacalaureat
 (Math, Romanian language, Informatics).
 
-Status: in development.
+Status: in development. Live (work in progress, first visit after a quiet hour takes up to a minute):
+https://ca-bacprep-api.happyglacier-67ee11bf.swedencentral.azurecontainerapps.io
 
 ## The problem
 Students often face challenges such as a lack of clear structure, a heavy academic workload, and the high cost of private tutoring.
